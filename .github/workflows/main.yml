@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -20,7 +22,9 @@ jobs:
       - name: Build
         run: |
           set -e
-          ZIP=$(ls *.zip | head -n1)
+          ZIP=$(for f in *.zip; do echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -n | tail -n1 | cut -d' ' -f2-)
+          echo "Using: $ZIP"
+          rm -rf work
           unzip -q "$ZIP" -d work
           DIR=$(dirname "$(find work -name pubspec.yaml | head -n1)")
           cd "$DIR"
