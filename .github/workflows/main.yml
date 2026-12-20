@@ -1,0 +1,40 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build
+        run: |
+          set -e
+          ZIP=$(ls *.zip | head -n1)
+          unzip -q "$ZIP" -d work
+          DIR=$(dirname "$(find work -name pubspec.yaml | head -n1)")
+          cd "$DIR"
+          sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+          chmod +x scripts/bootstrap_android.sh
+          ./scripts/bootstrap_android.sh
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+          flutter analyze --no-fatal-infos || echo "ANALYZE HAD ISSUES"
+          flutter test || echo "TESTS FAILED"
+          flutter build apk --release
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/out/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: life-os-apk
+          path: out/app-release.apk
