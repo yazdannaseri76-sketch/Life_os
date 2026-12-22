@@ -20,6 +20,9 @@ jobs:
           channel: stable
           cache: true
       - name: Build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           set -e
           ZIP=$(for f in *.zip; do echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -n | tail -n1 | cut -d' ' -f2-)
@@ -35,10 +38,16 @@ jobs:
           dart run build_runner build --delete-conflicting-outputs
           flutter analyze --no-fatal-infos || echo "ANALYZE HAD ISSUES"
           flutter test || echo "TESTS FAILED"
-          flutter build apk --release
+          flutter build apk --release --build-number=${{ github.run_number }}
+          flutter build appbundle --release --build-number=${{ github.run_number }}
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/out/"
+          cp build/app/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/out/"
       - uses: actions/upload-artifact@v4
         with:
           name: life-os-apk
           path: out/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: life-os-aab
+          path: out/app-release.aab
